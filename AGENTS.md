@@ -21,6 +21,10 @@ public reference only when that instruction is useful to a new operator. A
 lesson from a real incident may become a generic failure mode and recovery
 procedure after all site provenance and current-state claims are removed.
 
+Publish standard procedures only. Keep operator-specific access grants and
+network-policy exceptions in ignored local records, even when their identifiers
+have been removed.
+
 Tracked files must not contain site-specific domains, addresses, usernames,
 hostnames, VM IDs, credentials, tokens, key material, or transient health
 output. Keep facts about what this site actually has, did, passed, failed,

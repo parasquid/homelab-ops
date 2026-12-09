@@ -1,0 +1,20 @@
+[Unit]
+Description=MCPVault via Supergateway for authenticated private clients
+RequiresMountsFor=/srv/obsidian
+ConditionPathIsMountPoint=/srv/obsidian
+After=srv-obsidian.mount
+
+[Service]
+User=@VAULT_OWNER@
+Group=@VAULT_GROUP@
+LoadCredential=mcp-bearer-token:/srv/obsidian/http-mcp/bearer-token
+ExecCondition=/usr/bin/findmnt --raw --noheadings --mountpoint /srv/obsidian --source UUID=@DATA_UUID@ --output TARGET
+ExecStart=@NODE@ @SUPERGATEWAY@ --stdio "@NODE@ @MCPVAULT@ /srv/obsidian/vault" --outputTransport streamableHttp --host 127.0.0.1 --port 8127 --apiKeyFile %d/mcp-bearer-token --logLevel none
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/obsidian/vault/journals/staging
+InaccessiblePaths=-/srv/obsidian/editor -/srv/obsidian/git -/srv/obsidian/git-auth -/srv/obsidian/seafile-state -/srv/obsidian/http-mcp -/srv/obsidian/smoke-fixtures
+UMask=0027
+Restart=on-failure

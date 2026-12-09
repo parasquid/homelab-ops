@@ -25,6 +25,8 @@ belong only in the ignored inventory and per-service handoff.
 
 - [Immich](immich.md)
 - [n8n](n8n.md)
+- [Nod](nod.md)
+- [Obsidian editor and MCPVault](obsidian.md)
 - [Persistent browser workspaces](browser-workspaces.md)
 - [Seafile](seafile.md)
 - [Suwayomi](suwayomi.md)
