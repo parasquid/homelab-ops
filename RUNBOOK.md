@@ -104,8 +104,10 @@ users:
     sudo: "ALL=(ALL:ALL) NOPASSWD: ALL"
 ```
 
-Provide an approved SSH public key for the VM administrator. Do not put a
-private key or reusable Tailscale credential in committed cloud-init data.
+Provide the administrator's approved SSH public keys listed in the local
+inventory. Verify their fingerprints before adding them to cloud-init.
+Keep private keys and reusable Tailscale credentials out of committed
+cloud-init data.
 
 Boot the VM and wait for cloud-init and the guest agent to finish before
 installing the application. Expand the root filesystem to the provisioned disk
@@ -144,6 +146,16 @@ Verify login as `VM_ADMIN_USER` and verify passwordless sudo. Direct root login
 inside the VM is not the standard administration path. Connect to the Proxmox
 node as `PROXMOX_ADMIN_USER` only for Proxmox management, VM lifecycle work, or
 the SSH bootstrap/repair described above.
+
+After first provisioning, verify the guest's unique ED25519 fingerprint and
+pin it for the names and addresses used by clients and unlock helpers. On
+a deployed cloud-init guest, set `ssh_deletekeys: false` in a guest-local
+`/etc/cloud/cloud.cfg.d/` drop-in after checking for conflicting vendor or
+user data. This keeps cloud-init from replacing an established identity when
+instance metadata changes. Remove that drop-in and the machine's host keys
+before capturing a reusable image. For a genuine replacement or rotation,
+verify the new fingerprint through the authenticated hypervisor, update only
+the affected client pins, and exercise strict SSH through each normal alias.
 
 ### OpenSSH fallback for a restricted execution environment
 
@@ -700,7 +712,23 @@ Operating-system security updates are independent of container updates. Enable
 the distribution's unattended security updates; handle distribution releases
 and database-major upgrades manually.
 
+### Optional download recovery
+
+For Suwayomi, follow the [download watchdog procedure](docs/services/suwayomi.md#download-watchdog).
+Use the updater's lock and mount identity for both jobs. Stop the watchdog
+timer and wait for any active check to finish before manual maintenance.
+Re-enable it after verifying the application and its queue.
+
 ## 9. Configure private DNS and HTTPS
+
+When an application must reuse an existing Tailscale hostname without creating
+DNS records, inspect `tailscale serve status` and the guest listeners first.
+Reserve a free HTTPS port, bind the backend to loopback, and use a persistent
+[Tailscale Serve](https://tailscale.com/kb/1312/serve) proxy on that port.
+Skip the DNS and certificate provisioning below for this route. Restrict the
+application to the intended identity and verify that Funnel is disabled.
+See the [private Markdown reader](docs/services/obsidian.md#private-markdown-reader)
+for an example. Remove only the added port during rollback.
 
 Create a DNS-only Cloudflare `A` record for the service hostname pointing to the
 VM's Tailscale IPv4 address. Check for an existing record first. Do not
@@ -717,6 +745,10 @@ control. Prefer Caddy's static file server over a new application process when
 the UI can be built as static assets. Give each application its own path prefix
 on a shared page hostname; leave the host root available for a generic index
 or additional services.
+
+For a delegated profile, skip the direct Cloudflare provider and token
+installation below. Follow [delegated DNS-01](#delegated-dns-01) and apply
+the same listener and proxy checks.
 
 Install Caddy with the Cloudflare DNS provider. Store its zone-scoped API token
 in a root-readable mode-0600 secret file on the encrypted data mount. For a
@@ -782,6 +814,74 @@ Configure the application with its external HTTPS URL and trusted-proxy setting
 when required. Do not assume every application interprets forwarded headers the
 same way; verify against its current upstream documentation.
 
+### Delegated DNS-01
+
+1. Run a validation helper on a tailnet host. Apply the encrypted mount and
+   credential checks above there. Keep the provider token off clients. The
+   helper needs outbound access to the DNS API and no inbound public ports.
+   Keep the zone authoritative at the provider.
+2. Generate a separate client identity on each guest. Map it on the helper to
+   one fixed TXT owner, for example `_acme-challenge.sync.example.com`.
+   Accept only a challenge digest and an operation. Derive the owner on the
+   server. For SSH transport, pin the host key and restrict each key to a
+   forced command without forwarding, a terminal or shell access. Check that
+   a different owner and an unrelated command are rejected.
+3. Publish only the requested TXT value, wait for authoritative visibility,
+   and clean up only the record created for that challenge. Preserve concurrent
+   values and existing records. Stop on a conflicting delegation. DNS-01 also
+   authorizes a wildcard under the same name. Avoid placing unrelated services
+   beneath it. Treat the client key as sensitive even on unattended guests.
+4. Run the ACME client locally with authentication and cleanup hooks. Test
+   against staging before production. Persist account and certificate state
+   with restricted permissions. On successful renewal, validate the key pair
+   and chain, install atomically, then reload the local proxy. Retain the last
+   working pair on failure. Schedule retries and alert before expiry.
+5. Test renewal and TXT cleanup. With the helper unavailable to this guest,
+   reboot the guest and verify trusted HTTPS, existing client data and listener
+   scope. Restore helper access and verify a renewal dry run. A locked helper
+   must be unlocked before certificates expire.
+6. Migrate one client at a time. Preserve its old route through acceptance.
+   On rollback restore the previous proxy configuration and renewal method,
+   disable the new hooks and revoke only that client's grant. Check DNS
+   ownership before reverting any records. Never revoke a shared provider
+   token while other clients depend on it.
+
+#### Enroll a Certbot client over SSH
+
+Install [the server helper](scripts/delegated-dns-server.py) on the validator
+and [the client hook](scripts/delegated-dns-client.py) on the application VM
+under `/usr/local/libexec/`, owned by root and executable. Install Python 3
+on both hosts and `dig` on the validator. For each client:
+
+- Give a dedicated unprivileged account read access to its root-owned 0640
+  JSON configuration. Set `zone_id`, `hostname`, `token_file` and `state_dir`.
+  Use the service FQDN without the challenge prefix. The account owns the
+  0600 provider file and a separate 0700 state directory on encrypted storage.
+  Keep the underlying mountpoint empty when locked.
+- Install the client public key in a root-managed authorized keys file with
+  `restrict`, a source restriction to the client's tailnet IP and a forced
+  command of `/usr/local/libexec/delegated-dns-server.py --config /etc/delegated-dns/service.json`.
+  Disable other login methods for this account. The helper accepts only
+  `present` and `cleanup`, with one DNS-01 digest on standard input.
+- On the client, create `/etc/delegated-dns/client.json` with `hostname`,
+  `ssh_host`, `ssh_user`, `identity_file` and `known_hosts`. Use absolute paths.
+  All three files must be root-owned and mode 0600. Pin one verified ED25519
+  host key under the exact SSH name. Keep the client private key local.
+- Use the command below with staging first. Set the service name and a local
+  deploy hook that validates the new certificate before reloading the proxy.
+  After staging succeeds, omit `--dry-run` to issue the production certificate.
+  Enable the renewal timer and test with `certbot renew --dry-run`.
+
+```bash
+hook=/usr/local/libexec/delegated-dns-client.py
+certbot certonly --dry-run --manual --preferred-challenges dns \
+  --manual-auth-hook "$hook present" --manual-cleanup-hook "$hook cleanup" \
+  --deploy-hook "$DEPLOY_HOOK" -d "$SERVICE_DOMAIN"
+```
+
+See [DNS-01 validation](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge)
+and [Certbot hooks](https://eff-certbot.readthedocs.io/en/stable/using.html#pre-and-post-validation-hooks).
+
 ## 10. Validate the deployment
 
 Run and record these acceptance checks:
@@ -795,7 +895,10 @@ Run and record these acceptance checks:
    `--no-start` option. If an unexpected service or listener appears, stop the
    scoped application through its documented service path and confirm the
    containers and sockets are gone. Preserve volumes while investigating.
-4. Persistent data exists in the documented locations.
+4. Persistent data exists in the documented locations. After deployment,
+   recovery, or maintenance, check available blocks and inodes on the root
+   filesystem and each mounted data filesystem. Report insufficient capacity
+   alongside the application probe result.
 5. The hostname resolves to the intended Tailscale address.
 6. HTTPS returns the expected application response with a valid certificate.
    For authenticated applications, also complete a real login through the

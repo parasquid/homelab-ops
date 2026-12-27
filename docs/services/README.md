@@ -23,11 +23,14 @@ what changed there, or which checks passed. Live domains, addresses, usernames,
 VM IDs, credential-item names, workstation paths, secret values, and status
 belong only in the ignored inventory and per-service handoff.
 
+- [Calibre](calibre.md)
+- [Home Assistant Container](home-assistant.md)
 - [Immich](immich.md)
 - [n8n](n8n.md)
 - [Nod](nod.md)
 - [Obsidian editor and MCPVault](obsidian.md)
 - [Persistent browser workspaces](browser-workspaces.md)
+- [PocketBase](pocketbase.md)
 - [Seafile](seafile.md)
 - [Suwayomi](suwayomi.md)
 - [Vaultwarden](vaultwarden.md)

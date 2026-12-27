@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the Markdown reader when the Obsidian vault is unlocked
+
+[Path]
+PathExists=/srv/obsidian/vault/.obsidian
+Unit=obsidian-reader.service
+
+[Install]
+WantedBy=multi-user.target

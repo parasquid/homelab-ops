@@ -1,0 +1,33 @@
+Validator host (run the forced-command account as dns-validator):
+
+- /etc/delegated-dns/sync.json: root:dns-validator, mode 0640
+- /srv/dns-validator/cloudflare.token: dns-validator:dns-validator, mode 0600
+  on the validator's encrypted data mount
+- /srv/dns-validator/state/: dns-validator:dns-validator, mode 0700
+- /usr/local/libexec/delegated-dns-server.py: root-owned, mode 0755
+- Lock the dns-validator password and allow only the forced key in its
+  authorized_keys file. Its shell is only the SSH forced-command interpreter.
+
+Client guest (Certbot invokes hooks as root):
+
+- /etc/delegated-dns/client.json: root:root, mode 0600
+- The dedicated unattended SSH identity and one-entry known_hosts pin:
+  root:root, mode 0600 on encrypted persistent client data
+- /usr/local/libexec/delegated-dns-client.py: root-owned, mode 0755
+- Replace the known_hosts example with the independently verified server key.
+
+The server token needs Cloudflare Zone:Read and DNS:Edit for the configured
+zone. Copy the server and client scripts to their listed locations. The
+authorized_keys example forces the server script with that client's fixed
+configuration. The client hook pins one explicit ssh-ed25519 host key and
+does not read SSH user configuration. `present` returns only after `dig
++norecurse` sees the exact TXT digest with the authoritative-answer flag on
+each nameserver reported for the configured zone.
+
+For a new Certbot lineage, use the renewal example's authenticator and hooks
+with the intended `--cert-name` and `-d` hostname. The hook accepts that base
+hostname and its wildcard form, but rejects other names. Certbot provides the
+challenge digest in `CERTBOT_VALIDATION`; cleanup uses the same value.
+Use a dedicated unencrypted key for unattended `BatchMode` SSH, stored only on
+the client's encrypted persistent data volume and protected by root-only file
+permissions.

@@ -1,0 +1,2 @@
+# Install one line per authorized client key. Replace the example source IP and public-key placeholder.
+restrict,from="100.64.0.10",command="/usr/local/libexec/delegated-dns-server.py --config /etc/delegated-dns/sync.json" ssh-ed25519 REPLACE_WITH_CLIENT_PUBLIC_KEY sync.example.com

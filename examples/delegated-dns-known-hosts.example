@@ -1,0 +1,2 @@
+# Replace with the validator's independently verified ED25519 host-key line.
+validator.example.net ssh-ed25519 REPLACE_WITH_VERIFIED_BASE64_HOST_KEY

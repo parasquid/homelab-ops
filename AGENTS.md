@@ -95,6 +95,12 @@ either documentation layer.
 
 ## Before changing anything
 
+- Interpret diagnostic questions in light of the operation underway. When a
+  finding could change what the operator wants to move, keep, or pay for,
+  trace it far enough to inform that decision and surface it before proceeding
+  with expensive work. For a nearly full source disk, identify the data owner,
+  distinguish current data from retained history where possible, and explain
+  the effect on the transfer. Get authorization before discarding data.
 - Read `RUNBOOK.md`, the selected service profile, and the relevant service
   note under `docs/services/`.
 - Inspect capacity, storage, existing VM IDs, DNS records, and current network
@@ -103,6 +109,9 @@ either documentation layer.
   configuration directory do not belong to another service.
 - Explain any required deviation from the profile before applying it.
 - Preserve existing VMs, DNS records, storage, backups, and network policy.
+- For replacements and migrations, preserve the names and connection paths
+  existing clients use. Follow the client identity checks in
+  [the cutover standards](docs/standards.md#containers-maintenance-and-cutovers).
 
 ## Secrets and sensitive configuration
 

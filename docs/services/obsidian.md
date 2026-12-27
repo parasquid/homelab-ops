@@ -85,6 +85,61 @@ the endpoint through **Apps → Connect MCP**. Verify tool discovery, then save
 a synthetic entry and confirm it appears in the vault and Seafile library.
 [Nod private MCP setup](https://nod.n8n.io/docs/connect/mcp-api-cli/)
 
+## Private Markdown reader
+
+For browser access without a desktop session, put a loopback-only Caddy
+instance behind a dedicated Tailscale Serve HTTPS port. Preserve existing
+MCP and desktop routes. Disable the default Caddy site before installing or
+starting the service. Match the exact operator login supplied by
+[Serve identity headers](https://tailscale.com/kb/1312/serve#identity-headers).
+Reject missing and unexpected identities. Local processes can forge headers
+on loopback, so use this arrangement only on a trusted guest.
+
+Use the [reader templates](../../examples/obsidian-reader/) with Debian's
+`caddy` and `python3-markdown-it` packages. Install `renderer.py` as
+`/usr/local/libexec/obsidian-reader.py` owned by root. Create the non-login
+`obsidian-reader` user and check that the supplementary group in the unit
+can read notes. Substitute the data filesystem UUID and operator login in
+the templates. Install the service and path units without the example suffix,
+reload systemd and enable the path unit with `--now`. Check the mount guard
+and socket permissions. Validate the Caddyfile with `caddy validate --adapter
+caddyfile --config <path>` and run Caddy as its own user under systemd.
+Test identity rejection locally before forwarding any traffic. For example,
+use `tailscale serve --bg --https=8445 http://127.0.0.1:8185` if both ports
+are free. Undo that route with `tailscale serve --https=8445 off`.
+
+### Sharing the desktop hostname
+
+To keep the desktop at the site root, redirect the bare reader prefix to
+its trailing-slash form and use a separate `handle_path` for the reader.
+Generate relative index links so a click stays under that prefix. Keep the
+existing desktop proxy in the fallback handler. Strip cookies, authorization
+and supplied identity headers before sending reader requests upstream.
+
+When a second machine proxies to Serve, Serve identifies that machine.
+Authenticate the original client at the first proxy as well. For a direct
+tailnet connection, overwrite the address sent to a loopback authorization
+helper with the socket peer address. Look up that address with Tailscale
+WhoIs, require an untagged device with the exact address and authorized user
+ID, and deny access on lookup failure. Verify the backend certificate against
+its Tailscale name even when dialing a fixed peer address. Test a denial with
+forged forwarding headers and follow a note link from the index in a browser.
+
+### Reader checks
+
+Give only the renderer read access to the mounted vault. Use a separate
+unprivileged identity and a read-only filesystem view. Start it after unlock
+and stop it when the mount disappears. Render on each request. Apply the
+same exclusions to the index and direct requests, reject symlinks at every
+path component, and disable raw HTML and external resources. Keep credentials
+outside the vault because arbitrary prose can contain secrets that filename
+filters cannot recognize.
+
+From the intended client, open a representative note and inspect its HTML.
+Edit a disposable note and reload it without restarting anything. Check that
+writes, hidden paths, credential files and escaping links fail. Verify the
+listener scope and existing routes, then repeat after restart and unlock.
+
 ## Git-backed vaults
 
 Select the exact origin and branch before importing an existing vault. Review

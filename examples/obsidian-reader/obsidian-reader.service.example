@@ -1,0 +1,31 @@
+[Unit]
+Description=Read-only Obsidian Markdown renderer
+RequiresMountsFor=/srv/obsidian
+ConditionPathIsMountPoint=/srv/obsidian
+BindsTo=srv-obsidian.mount
+After=srv-obsidian.mount
+
+[Service]
+Type=simple
+User=obsidian-reader
+Group=caddy
+SupplementaryGroups=obsidian-mcp
+RuntimeDirectory=obsidian-reader
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecCondition=/usr/bin/findmnt --raw --noheadings --mountpoint /srv/obsidian --source UUID=@DATA_UUID@ --output TARGET
+ExecStart=/usr/bin/python3 /usr/local/libexec/obsidian-reader.py --vault /srv/obsidian/vault --socket /run/obsidian-reader/reader.sock
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadOnlyPaths=/srv/obsidian/vault
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=

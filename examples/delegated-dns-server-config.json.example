@@ -1,0 +1,8 @@
+{
+  "zone_id": "00000000000000000000000000000000",
+  "hostname": "sync.example.com",
+  "token_file": "/srv/dns-validator/cloudflare.token",
+  "state_dir": "/srv/dns-validator/state",
+  "propagation_timeout_seconds": 120,
+  "poll_interval_seconds": 2
+}

@@ -1,0 +1,16 @@
+# Replace the placeholder with the exact Tailscale-User-Login value for the
+# one authorized operator. Keep the default Caddy admin API disabled.
+{
+	admin off
+}
+
+:8185 {
+	bind 127.0.0.1
+	@operator header Tailscale-User-Login @OPERATOR_TAILSCALE_LOGIN@
+	handle @operator {
+		reverse_proxy unix//run/obsidian-reader/reader.sock
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}

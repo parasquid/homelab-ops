@@ -250,7 +250,15 @@ unset encoded_secret
 ssh "${ssh_opts[@]}" "${target}" "
   set -eu
   if ! findmnt -rn -M '${DATA_MOUNT}' >/dev/null; then
-    sudo -n mount '${DATA_MOUNT}'
+    mount_unit=
+    if command -v systemd-escape >/dev/null 2>&1; then
+      mount_unit=\$(systemd-escape --path --suffix=mount '${DATA_MOUNT}')
+    fi
+    if [ -n \"\$mount_unit\" ] && sudo -n systemctl cat \"\$mount_unit\" >/dev/null 2>&1; then
+      sudo -n systemctl start \"\$mount_unit\"
+    else
+      sudo -n mount '${DATA_MOUNT}'
+    fi
   fi
   test \"\$(findmnt -rn -M '${DATA_MOUNT}' -o SOURCE)\" = '${mapper_path}'
 "

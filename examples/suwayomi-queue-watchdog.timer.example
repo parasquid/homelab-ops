@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the Suwayomi download queue every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=5s
+Unit=suwayomi-queue-watchdog.service
+
+[Install]
+WantedBy=timers.target

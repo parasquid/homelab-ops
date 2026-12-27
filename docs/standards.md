@@ -6,6 +6,9 @@ guides add application-specific choices and checks. Select supported exceptions
 explicitly in the local profile. Public sites need their own authorized exposure
 design; their routing does not change private-service defaults.
 
+Apply these standards to test and production VMs from the first provisioning
+step. Resolve profile choices and any supported exceptions before creating a VM.
+
 The VM, application-storage, and private-ingress requirements apply to service
 VMs. Workstation tools and public publishing inherit the relevant credential,
 tooling, cutover, and verification rules; they retain their documented host and
@@ -52,6 +55,10 @@ management route and guest agent only to create, bootstrap, or provision a VM,
 or to establish or repair prerequisites for direct SSH when it is not yet
 available. Preserve existing keys; never transfer a workstation private key.
 The guest agent is not SSH authentication.
+
+Keep each deployed VM's verified SSH host keys across ordinary boots and
+cloud-init instance-ID changes. Generate unique keys on first provisioning.
+Remove machine-specific keys before cloning or publishing an image.
 
 For all routine VM administration, connect from the workstation directly to
 the guest's verified Tailscale IP or hostname with OpenSSH. If direct SSH is
@@ -150,6 +157,16 @@ and internal brokers on Compose-only networks. Public ingress, proxying, Funnel,
 and router forwarding require an explicit profile. DNS-only is not access
 control: check tailnet policy, firewalls, and actual listeners.
 
+Choose the DNS validation method in the service profile. For unattended
+guests, prefer [delegated DNS-01](../RUNBOOK.md#delegated-dns-01). Keep the
+zone credential on an encrypted validator. Each guest manages its own ACME
+account, TLS keys, certificates and reloads. The validator authorizes one
+challenge name per identity and needs no application access or deployment
+inventory. A validator outage delays issuance and renewal. Existing HTTPS
+must start independently with a valid cached certificate.
+
+For direct DNS-01 on an encrypted guest, use the following procedure.
+
 Retrieve the intended zone-scoped Cloudflare token from its exact vault item.
 Check credential authorization and destination before transfer. Install over a
 host-key-verified connection in an owner-only file on mounted encrypted storage;
@@ -180,7 +197,17 @@ mounts,
 prevent overlap, bound logs, check health, and retain previous images until
 acceptance. Enable OS security updates and plan compatibility-changing
 migrations.
+Record the application update source and schedule in the service profile.
+Test the scheduled entrypoint before handoff. If automatic updates are
+deferred, record the exception, its reason, and the manual update procedure.
 A previous image does not reverse database or application-state migrations.
+
+Keep operator-managed deployment overrides separate from upstream files.
+Make the normal startup, update, and recovery procedures apply the same
+overrides. Before updating, verify that the candidate still supports them.
+After recreating affected containers, test the behavior the override enables
+and the restrictions it must preserve. Treat a changed security boundary as
+an update failure until it has been reviewed.
 
 Select backup and recovery behavior in the profile, including an intentional
 deferral. Before a cutover, validate the candidate, preserve configured recovery
@@ -192,6 +219,15 @@ Procedures: [container
 layout](../RUNBOOK.md#7-install-docker-and-lay-out-the-application),
 [updates](../RUNBOOK.md#8-configure-automatic-application-updates), and
 [handoff](../RUNBOOK.md#13-handoff-and-lifecycle).
+
+Before replacing a service, inventory its client-facing identities, including
+MagicDNS short and fully qualified names, application URLs, direct IP
+dependencies, SSH host-key pins, and policy or integration references.
+Use a distinct staging name while both machines are online. Plan how to
+transfer each production name and reverse the change without two writers.
+If an existing client would need reconfiguration, obtain operator agreement
+before cutover. Verify name resolution, target identity, and an authenticated
+operation from an existing client using its original configuration.
 
 ## Shared tools and acceptance
 

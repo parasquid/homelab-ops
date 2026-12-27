@@ -1,0 +1,8 @@
+{
+  "hostname": "sync.example.com",
+  "ssh_host": "validator.example.net",
+  "ssh_user": "dns-client-sync",
+  "ssh_port": 22,
+  "identity_file": "/srv/service-data/secrets/delegated-dns-client",
+  "known_hosts": "/srv/service-data/secrets/delegated-dns-known_hosts"
+}

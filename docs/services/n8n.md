@@ -57,6 +57,30 @@ configuration.
 See n8n's [task runner configuration][n8n-task-runners]
 and [Code node module allowlist][n8n-code-node-modules].
 
+## Shared processing inside workflows
+
+Keep network requests in HTTP Request or integration nodes. For source-specific
+parsing, identity matching, and evidence checks, reuse an audited first-party
+library from small Code nodes rather than copying rules into every branch.
+Run that library in the existing external task runner. Keep browser automation
+and persistent file handling in narrowly scoped private helpers when needed.
+
+For a read-only Python library mount, discover the site-packages path using the
+runner's actual interpreter in isolated mode. Package the library and its pinned
+pure-Python dependencies together, then mount it read-only at the verified
+path. Allowlist only the intended first-party package in the Python runner's
+`N8N_RUNNERS_EXTERNAL_ALLOW`; preserve existing standard-library and JavaScript
+permissions. Test actual Code-node execution as well as ordinary module import.
+Add an import health check so an image update that changes the Python directory
+or breaks the library fails readiness rather than silently losing processing.
+Recheck the mount path as part of a Python runtime upgrade.
+
+Keep source requests, shared normalization and validation, model requests, and
+publication as visible workflow stages. Preserve the current graph and operator
+layout when editing an existing workflow. Verify that merging branches produces
+one edition, that empty or failed sources retain explicit reports, and that no
+private helper credential is attached to public source requests.
+
 ## Private static operator portal
 
 Serve private static pages from the existing Caddy instance on an auxiliary
@@ -388,3 +412,36 @@ verify:
 
 [n8n-task-runners]: https://docs.n8n.io/deploy/host-n8n/configure-n8n/set-up-task-runners/
 [n8n-code-node-modules]: https://docs.n8n.io/deploy/host-n8n/configure-n8n/basic-configuration/configuration-examples/enable-modules-in-code-node/
+
+## Private media rendering jobs
+
+For narrated review videos, keep n8n responsible for selecting an immutable
+published edition, building its script, submitting a job and recording its
+result. Give a separate media role read access through the edition function and
+write access only through its own job functions. Do not grant source-ingestion
+or public-publication permissions to the media role.
+
+Run CPU-heavy speech synthesis and encoding on an existing suitable execution
+host when the automation VM has limited capacity. Keep synthesis loopback-only
+and expose only a narrow authenticated job interface over the private network.
+Use a distinct listener/route and preserve other services. Retain scripts,
+settings, edition provenance and measured artifact hashes in durable job
+records; exact retry inputs should reuse complete validated artifacts.
+
+Serve review files through an existing private static portal path when
+available. Keep credentials, raw source archives and full internal manifests
+outside its web root. A private rendered draft is not approval for public
+posting. Bind public distribution to a separately agreed destination and
+approval. Follow the shared disk-backed temporary-output, strict SSH and
+workstation-availability requirements for render hosts.
+
+## Spoken forms for media narration
+
+Keep accepted written/source copy separate from spoken forms. Expand explicit
+clock notation before synthesis, preserve ambiguous values, and retain an exact
+replacement audit. Use a narrow versioned pronunciation lexicon for known local
+names rather than accepting arbitrary phonemes in an HTTP request. Bind profile
+definition and processor fingerprints into audio cache identity and verify them
+at consumption. Preserve ordinary requests and older artifacts when adding a
+profile. Validate short real samples with the operator: tokenizer/phoneme checks
+alone do not establish auditory acceptance.

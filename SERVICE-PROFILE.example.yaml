@@ -39,6 +39,8 @@ network:
   domain: example.${BASE_DOMAIN}
   application_bind: 127.0.0.1
   caddy_bind: tailscale-ipv4
+  # For delegated DNS-01, enroll a separate identity per challenge owner.
+  dns_validation: direct-cloudflare  # or delegated-dns-01
   cloudflare_proxy: false
   public_ingress: false
   lan_ports: []

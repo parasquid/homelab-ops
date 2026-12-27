@@ -80,9 +80,82 @@ filesystem headroom before retrying writes. Then verify the database and
 application health and check repository integrity using the procedure for the
 selected Seafile version. Avoid deleting data while the cause is still unclear.
 
+## Obtain an account API token
+
+For an unattended integration, use a dedicated active non-admin account and
+give it access to the required library. If the operator authorizes provisioning
+through the server, connect to the Seafile VM with verified OpenSSH over
+Tailscale and identify the running Seahub container from the Compose project.
+Check the installed version's administrative commands. Use its application
+management environment for account creation and token issuance, with account
+scope equivalent to the web admin flow. Send the program over standard input,
+capture its token directly into the approved secret store, and verify it
+against the intended Seafile HTTPS origin. Use the application's canonical
+username for clients that require a username. Record the credential reference,
+account scope, and library ID in the ignored handoff.
+
+Use an account token when an integration needs to list the libraries that a
+Seafile account can access. It carries that account's permissions. For an
+integration limited to one library, use a library token when the client
+supports it. A read-only library token limits what the credential can do.
+[Seafile API authentication](https://seafile-api.readme.io/reference/authentication)
+
+From a terminal that can reach your private Seafile HTTPS origin, replace
+`https://seafile.example.com` with your own origin and run the following.
+It prompts for your credentials and writes the returned token to a temporary
+mode-0600 file. The terminal displays the file path.
+
+```bash
+python3 - https://seafile.example.com <<'PY'
+import getpass
+import json
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+
+origin = sys.argv[1].rstrip("/")
+parts = urllib.parse.urlsplit(origin)
+if parts.scheme != "https" or not parts.hostname or any(
+    (parts.username, parts.password, parts.path, parts.query, parts.fragment)
+):
+    raise SystemExit("Use the Seafile HTTPS origin.")
+with open("/dev/tty") as tty:
+    print("Seafile username: ", end="", flush=True)
+    username = tty.readline().strip()
+
+seafile_password = getpass.getpass("Seafile password: ")
+otp = getpass.getpass("Seafile 2FA code (Enter if unused): ")
+headers = {"X-SEAFILE-OTP": otp} if otp else {}
+request = urllib.request.Request(
+    origin + "/api2/auth-token/",
+    data=urllib.parse.urlencode({
+        "username": username,
+        "password": seafile_password,
+    }).encode(),
+    headers=headers,
+)
+with urllib.request.urlopen(request, timeout=15) as response:
+    token = json.load(response)["token"]
+
+with tempfile.NamedTemporaryFile(
+    mode="w", prefix="seafile-token-", delete=False,
+) as file:
+    file.write(token + "\n")
+    print(file.name)
+PY
+```
+
+Enter the token in the integration's private credential form and remove the
+temporary file after confirming the credential was saved. For a first smoke
+test, list libraries without starting a sync or modifying files. Listing
+libraries exercises the credential and the integration's actual network path.
+[Account-token API reference](https://seafile-api.readme.io/reference/post_api2-auth-token)
+
 ## Acceptance checks
 
-Complete the [shared checks](../../RUNBOOK.md#10-validate-the-deployment), then verify:
+Complete the [shared checks](../../RUNBOOK.md#10-validate-the-deployment), then
+verify the following.
 
 - HTTPS works from an authorized tailnet client, and the application is not
   reachable through public ingress.

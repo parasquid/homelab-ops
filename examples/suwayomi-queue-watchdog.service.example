@@ -1,0 +1,14 @@
+[Unit]
+Description=Check Suwayomi download progress and recover stalled work
+After=docker.service
+ConditionPathExists=/run/docker.sock
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/suwayomi-queue-watchdog
+UMask=0077
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
